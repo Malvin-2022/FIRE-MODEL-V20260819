@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的 FIRE 自由赎身费计算器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; }
+        .card { transition: all 0.3s ease; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+    </style>
+</head>
+<body class="p-4 md:p-8 text-gray-800">
+
+<div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden">
+    <!-- Header -->
+    <div class="bg-blue-900 text-white p-6 text-center">
+        <h1 class="text-2xl font-bold mb-2">算算你的「自由赎身费」</h1>
+        <p class="text-sm opacity-80">不动笔算一算，你不知道自己离自由有多近。</p>
+    </div>
+
+    <div class="p-6 space-y-6">
+        <!-- 1. FIRE 方式选择 -->
+        <div>
+            <label class="block text-sm font-semibold mb-3">1. 你向往哪种 FIRE 状态？</label>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="border rounded-lg p-3 cursor-pointer hover:bg-blue-50" onclick="selectType('lean')" id="btn-lean">
+                    <div class="font-bold text-blue-900">Lean FIRE</div>
+                    <div class="text-xs text-gray-500 mt-1">极简生活，物欲极低，彻底不上班</div>
+                </div>
+                <div class="border rounded-lg p-3 cursor-pointer bg-blue-50 border-blue-500" onclick="selectType('barista')" id="btn-barista">
+                    <div class="font-bold text-blue-900">Barista FIRE</div>
+                    <div class="text-xs text-gray-500 mt-1">做热爱的轻体力兼职赚零花，被动收入交房租</div>
+                </div>
+                <div class="border rounded-lg p-3 cursor-pointer hover:bg-blue-50" onclick="selectType('fat')" id="btn-fat">
+                    <div class="font-bold text-blue-900">Fat FIRE</div>
+                    <div class="text-xs text-gray-500 mt-1">全球旅居，优渥生活，需要庞大底仓</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 城市与基准开销 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-semibold mb-2">2. 计划定居的城市物价</label>
+                <select id="city-tier" class="w-full border rounded-lg p-2 bg-gray-50" onchange="updateBaseExpense()">
+                    <option value="1.0">一线 (北上广深)</option>
+                    <option value="0.7">强二线 (成都/杭州/大湾区)</option>
+                    <option value="0.4">旅居下沉 (大理/威海/小城)</option>
+                    <option value="2.5">超一线 (香港/欧美澳)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-semibold mb-2">估算每月总开销 (元)</label>
+                <input type="number" id="monthly-expense" class="w-full border rounded-lg p-2 bg-gray-50" oninput="calculate()">
+                <p class="text-xs text-gray-400 mt-1">包含房租/房贷、饮食、医保及娱乐。可手动修改。</p>
+            </div>
+        </div>
+
+        <!-- Barista 专属隐藏菜单 -->
+        <div id="barista-options" class="bg-blue-50 p-4 rounded-lg space-y-4">
+            <h3 class="text-sm font-bold text-blue-800 border-b border-blue-200 pb-2">Barista FIRE 专属参数</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold mb-1">兼职预期月收入 (元)</label>
+                    <input type="number" id="side-income" value="3000" class="w-full border rounded p-2" oninput="calculate()">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1">兼职做到几岁彻底退休？</label>
+                    <input type="number" id="actual-retire-age" value="60" class="w-full border rounded p-2" oninput="calculate()">
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 年龄与模型 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-sm font-semibold mb-2">当前年龄</label>
+                <input type="number" id="current-age" value="27" class="w-full border rounded-lg p-2 bg-gray-50" oninput="calculate()">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold mb-2">计划 FIRE 年龄</label>
+                <input type="number" id="fire-age" value="40" class="w-full border rounded-lg p-2 bg-gray-50" oninput="calculate()">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold mb-2">资产消耗模型</label>
+                <select id="model-type" class="w-full border rounded-lg p-2 bg-gray-50" onchange="calculate()">
+                    <option value="zero_depletion">0 损耗 (永续提款)</option>
+                    <option value="depletion">本金归零 (算至 85 岁)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 结果展示区 -->
+        <div class="bg-gray-900 text-white p-6 rounded-xl mt-6 text-center card">
+            <p class="text-sm text-gray-300 mb-2">你在 <span id="res-age" class="font-bold text-blue-400">40</span> 岁赎回自由，需要的目标本金为</p>
+            <div class="text-4xl font-black text-green-400 mb-2">¥ <span id="target-number">0</span> 万</div>
+            <p id="res-logic" class="text-xs text-gray-400 mt-4 leading-relaxed"></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 默认全局变量
+    let currentType = 'barista';
+    // 基准月开销 (一线城市)
+    const baseExpenses = { lean: 5000, barista: 8000, fat: 30000 };
+    // 实际收益率设定 (已扣除通胀)
+    const realReturn = 0.035; 
+    const lifeExpectancy = 85;
+
+    // 选择 FIRE 方式
+    function selectType(type) {
+        currentType = type;
+        
+        // UI 按钮高亮切换
+        ['lean', 'barista', 'fat'].forEach(t => {
+            const btn = document.getElementById('btn-' + t);
+            if(t === type) {
+                btn.classList.add('bg-blue-50', 'border-blue-500');
+                btn.classList.remove('hover:bg-blue-50');
+            } else {
+                btn.classList.remove('bg-blue-50', 'border-blue-500');
+                btn.classList.add('hover:bg-blue-50');
+            }
+        });
+
+        // 切换 Barista 专属输入框
+        document.getElementById('barista-options').style.display = (type === 'barista') ? 'block' : 'none';
+        
+        updateBaseExpense();
+    }
+
+    // 根据城市物价更新输入框
+    function updateBaseExpense() {
+        const tierMultiplier = parseFloat(document.getElementById('city-tier').value);
+        const newExpense = baseExpenses[currentType] * tierMultiplier;
+        document.getElementById('monthly-expense').value = Math.round(newExpense);
+        calculate();
+    }
+
+    // 核心年金现值计算公式 (折现到 FIRE 时点的现值)
+    // rate: 收益率, nper: 期数(年), pmt: 每年提取金额
+    function PV(rate, nper, pmt) {
+        if (nper <= 0) return 0;
+        return pmt * ((1 - Math.pow(1 + rate, -nper)) / rate);
+    }
+
+    // 核心计算逻辑
+    function calculate() {
+        const monthlyExp = parseFloat(document.getElementById('monthly-expense').value) || 0;
+        const fireAge = parseInt(document.getElementById('fire-age').value) || 40;
+        const modelType = document.getElementById('model-type').value;
+        
+        let target = 0;
+        let logicText = "";
+
+        const annualExp = monthlyExp * 12;
+
+        if (currentType === 'barista') {
+            const sideIncome = parseFloat(document.getElementById('side-income').value) || 0;
+            const fullRetireAge = parseInt(document.getElementById('actual-retire-age').value) || 60;
+            const annualSideIncome = sideIncome * 12;
+            
+            const phase1Years = Math.max(0, fullRetireAge - fireAge);
+            const phase1Need = Math.max(0, annualExp - annualSideIncome);
+            const phase2Years = Math.max(0, lifeExpectancy - fullRetireAge);
+
+            if (modelType === 'zero_depletion') {
+                // 阶段1折现 + 阶段2永续现值折现
+                const pvPhase1 = PV(realReturn, phase1Years, phase1Need);
+                const pvPhase2AtRetire = annualExp / realReturn; // 永续公式
+                const pvPhase2AtFire = pvPhase2AtRetire / Math.pow(1 + realReturn, phase1Years);
+                target = pvPhase1 + pvPhase2AtFire;
+                logicText = `算法逻辑：在 ${fireAge} 到 ${fullRetireAge} 岁期间，兼职帮你抵扣了大量本金压力。剩余资产利用 3.5% 的实际提款率（已对冲通胀）为你永续造血，本金永远不会花完。`;
+            } else {
+                // 阶段1折现 + 阶段2摊销折现(仅到85岁)
+                const pvPhase1 = PV(realReturn, phase1Years, phase1Need);
+                const pvPhase2AtRetire = PV(realReturn, phase2Years, annualExp);
+                const pvPhase2AtFire = pvPhase2AtRetire / Math.pow(1 + realReturn, phase1Years);
+                target = pvPhase1 + pvPhase2AtFire;
+                logicText = `算法逻辑：由于你在 ${fullRetireAge} 岁前有兼职收入，且接受在 ${lifeExpectancy} 岁时本金刚好花完归零。你的目标门槛被极大地降低了。`;
+            }
+        } else {
+            // Lean 或 Fat FIRE (不考虑兼职)
+            if (modelType === 'zero_depletion') {
+                target = annualExp / realReturn;
+                logicText = `算法逻辑：依据经典的 4% 法则（此处采用更保守的 3.5% 实际提款率对冲通胀）。只要达到这个数字，你的钱生钱速度将大于花钱速度，实现永续自由。`;
+            } else {
+                const yearsToLive = Math.max(0, lifeExpectancy - fireAge);
+                target = PV(realReturn, yearsToLive, annualExp);
+                logicText = `算法逻辑：接受本金摊销。这笔钱配合每年 3.5% 的实际理财收益，刚好够你维持当前生活水平，直到 ${lifeExpectancy} 岁花完最后一分钱。`;
+            }
+        }
+
+        // 显示结果 (换算为万)
+        document.getElementById('res-age').innerText = fireAge;
+        document.getElementById('target-number').innerText = (target / 10000).toFixed(1);
+        document.getElementById('res-logic').innerText = logicText;
+    }
+
+    // 初始化运行
+    updateBaseExpense();
+</script>
+</body>
+</html>
